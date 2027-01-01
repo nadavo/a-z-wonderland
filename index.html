@@ -142,13 +142,97 @@
       font-size: 0.92rem;
     }
     .card.coming-soon {
-      opacity: 0.72;
       border-style: dashed;
       cursor: default;
     }
     .card.coming-soon:hover {
       transform: none;
       border-color: var(--card-border);
+    }
+    .wish-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      margin-top: 0.4rem;
+      padding: 0.55rem 1rem;
+      border-radius: 12px;
+      border: 2px solid var(--primary);
+      background: transparent;
+      color: var(--fg);
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+    .wish-btn:hover {
+      background: var(--primary);
+      color: #1c1917;
+    }
+    .wish-btn:active { transform: scale(0.97); }
+    .wish-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      margin-top: 0.35rem;
+    }
+    .wish-form[hidden] { display: none; }
+    .wish-input, .wish-name {
+      width: 100%;
+      font: inherit;
+      font-size: 0.9rem;
+      color: var(--fg);
+      background: var(--bg);
+      border: 1.5px solid var(--card-border);
+      border-radius: 12px;
+      padding: 0.6rem 0.75rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .wish-input {
+      resize: vertical;
+      min-height: 76px;
+      line-height: 1.4;
+    }
+    .wish-input:focus, .wish-name:focus {
+      border-color: var(--primary);
+    }
+    .wish-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .wish-name {
+      flex: 1;
+      padding: 0.48rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    .launch-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      padding: 0.5rem 0.95rem;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      color: #1c1917;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .launch-btn:hover { opacity: 0.94; transform: translateY(-1px); }
+    .launch-btn:active { transform: scale(0.95); }
+    .wish-status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.4;
+      margin: 0;
+    }
+    .wish-status a {
+      color: var(--primary);
+      font-weight: 600;
     }
   </style>
 </head>
@@ -171,15 +255,99 @@
         <span class="play-pill">▶ Play Now</span>
       </a>
 
-      <div class="card coming-soon" aria-disabled="true">
+      <div class="card coming-soon">
         <div class="card-top">
           <span class="letter">?</span>
           <span class="emoji" aria-hidden="true">🎨🚀🦖</span>
         </div>
         <h2>What should we build next?</h2>
-        <p>A–Z Wonderland is always growing—dream up the next silly game and add it right here!</p>
+        <p>A–Z Wonderland is always growing—dream up the next silly game and send your wish!</p>
+
+        <button id="openWishBtn" class="wish-btn" type="button">✨ Make a wish</button>
+
+        <form id="wishForm" class="wish-form" hidden>
+          <textarea id="wishText" class="wish-input" placeholder="I wish for a game where..." required></textarea>
+          <div class="wish-actions">
+            <input id="wishAuthor" class="wish-name" type="text" placeholder="Your name (optional)" />
+            <button id="sendWishBtn" class="launch-btn" type="submit" aria-label="Send wish to GitHub" title="Send wish">🚀</button>
+          </div>
+          <p id="wishStatus" class="wish-status" hidden></p>
+        </form>
       </div>
     </main>
   </div>
+
+  <script>
+    (() => {
+      const REPO = 'nadavo/a-z-wonderland';
+      const openWishBtn = document.getElementById('openWishBtn');
+      const wishForm = document.getElementById('wishForm');
+      const wishText = document.getElementById('wishText');
+      const wishAuthor = document.getElementById('wishAuthor');
+      const wishStatus = document.getElementById('wishStatus');
+
+      openWishBtn.addEventListener('click', () => {
+        openWishBtn.hidden = true;
+        wishForm.hidden = false;
+        wishText.focus();
+      });
+
+      wishText.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          wishForm.requestSubmit();
+        }
+      });
+
+      wishForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const idea = wishText.value.trim();
+        if (!idea) {
+          wishText.focus();
+          return;
+        }
+        const author = wishAuthor.value.trim();
+        const shortTitle = idea.replace(/\s+/g, ' ').slice(0, 68);
+        const title = `✨ Wish: ${shortTitle}${idea.length > 68 ? '…' : ''}`;
+        const bodyLines = [
+          '### 🌟 New Game Wish',
+          '',
+          idea,
+          ''
+        ];
+        if (author) {
+          bodyLines.push(`— Wished by **${author}**`, '');
+        }
+        bodyLines.push('_Sent from A–Z Wonderland_');
+
+        const params = new URLSearchParams({
+          title,
+          body: bodyLines.join('\n'),
+          labels: 'wish'
+        });
+        const issueUrl = `https://github.com/${REPO}/issues/new?${params.toString()}`;
+
+        const popup = window.open(issueUrl, '_blank', 'noopener,noreferrer');
+        wishStatus.hidden = false;
+        wishStatus.textContent = '';
+        if (popup) {
+          const msg = document.createTextNode('🚀 Wish launched! Click "Create" on GitHub to save it — ');
+          const link = document.createElement('a');
+          link.href = issueUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'open again';
+          wishStatus.append(msg, link);
+        } else {
+          const msg = document.createTextNode('🚀 Almost there! ');
+          const link = document.createElement('a');
+          link.href = issueUrl;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = 'Click here to post your wish on GitHub';
+          wishStatus.append(msg, link);
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
