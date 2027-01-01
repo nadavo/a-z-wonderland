@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>A–Z Wonderland</title>
   <style>
     :root {
@@ -308,22 +309,12 @@
         const author = wishAuthor.value.trim();
         const shortTitle = idea.replace(/\s+/g, ' ').slice(0, 68);
         const title = `✨ Wish: ${shortTitle}${idea.length > 68 ? '…' : ''}`;
-        const bodyLines = [
-          '### 🌟 New Game Wish',
-          '',
-          idea,
-          ''
-        ];
-        if (author) {
-          bodyLines.push(`— Wished by **${author}**`, '');
-        }
-        bodyLines.push('_Sent from A–Z Wonderland_');
-
         const params = new URLSearchParams({
+          template: 'wish.yml',
           title,
-          body: bodyLines.join('\n'),
-          labels: 'wish'
+          wish: idea
         });
+        if (author) params.set('wisher', author);
         const issueUrl = `https://github.com/${REPO}/issues/new?${params.toString()}`;
 
         const popup = window.open(issueUrl, '_blank', 'noopener,noreferrer');

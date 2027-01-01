@@ -1,0 +1,24 @@
+name: "✨ Game Wish"
+description: "Wish for a new game or interactive toy to build in A–Z Wonderland!"
+labels: ["wish"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        🌟 Have an idea for the next game in **A–Z Wonderland**? Describe it below!
+        *(Please avoid sharing personal info like full names or contact details since this repo is public.)*
+  - type: textarea
+    id: wish
+    attributes:
+      label: What should we build next?
+      placeholder: "I wish for a game where..."
+    validations:
+      required: true
+  - type: input
+    id: wisher
+    attributes:
+      label: Wished by (optional)
+      description: First name or nickname only
+      placeholder: "Optional nickname"
+    validations:
+      required: false
