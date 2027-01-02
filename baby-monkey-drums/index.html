@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Baby Monkey Banana Drums — A–Z Wonderland</title>
+  <title>Baby Monkey & Unicorn Drums — A–Z Wonderland</title>
   <style>
     :root {
       --background: #fffaf0;
@@ -12,6 +12,8 @@
       --muted-foreground: #78716c;
       --card: #ffffff;
       --card-border: #e7dec8;
+      --primary: #f59e0b;
+      --primary-foreground: #1c1917;
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -20,6 +22,8 @@
         --muted-foreground: #a8a29e;
         --card: #221d30;
         --card-border: #3a3250;
+        --primary: #f59e0b;
+        --primary-foreground: #1c1917;
       }
     }
     * { box-sizing: border-box; }
@@ -57,7 +61,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.6rem;
+      gap: 0.55rem;
     }
     .back-link {
       color: var(--muted-foreground);
@@ -69,6 +73,30 @@
       background: var(--card);
     }
     .back-link:hover { color: var(--foreground); }
+    .picker {
+      display: inline-flex;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      padding: 2px;
+      gap: 2px;
+    }
+    .pick-btn {
+      border: none;
+      border-radius: 8px;
+      padding: 0.28rem 0.6rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted-foreground);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .pick-btn:hover { color: var(--foreground); }
+    .pick-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+    }
     .counter {
       display: inline-flex;
       align-items: center;
@@ -83,7 +111,7 @@
     }
     .muted { color: var(--muted-foreground); }
     .excite-track {
-      width: 96px;
+      width: 90px;
       height: 10px;
       border-radius: 999px;
       background: var(--card);
@@ -98,7 +126,7 @@
       background: linear-gradient(90deg, #f59e0b, #ef4444);
     }
     .btn {
-      padding: 0.4rem 0.7rem;
+      padding: 0.38rem 0.68rem;
       border-radius: 10px;
       border: 1px solid var(--card-border);
       background: var(--card);
@@ -148,11 +176,15 @@
     <div class="topbar">
       <div class="left-group">
         <a class="back-link" href="../">← A–Z Wonderland</a>
-        <span class="counter" title="Peanuts popped">
-          <span aria-hidden="true">🥜</span>
+        <div class="picker" role="group" aria-label="Choose drummer">
+          <button id="pickMonkeyBtn" type="button" class="pick-btn active" aria-pressed="true">🐵 Monkey</button>
+          <button id="pickUnicornBtn" type="button" class="pick-btn" aria-pressed="false">🦄 Unicorn</button>
+        </div>
+        <span id="popWrap" class="counter" title="Peanuts popped">
+          <span id="popIcon" aria-hidden="true">🥜</span>
           <span id="peanutCount">0</span>
         </span>
-        <div class="excite-wrap" title="Monkey excitement level">
+        <div class="excite-wrap" title="Drummer excitement level">
           <span class="muted">Excitement</span>
           <div class="excite-track">
             <div id="exciteBar" class="excite-fill"></div>
@@ -162,20 +194,20 @@
       </div>
 
       <div class="right-group">
-        <button id="moveBtn" type="button" class="btn" title="Play a random drum (Spacebar)">🎲 Random Drum</button>
+        <button id="moveBtn" type="button" class="btn" title="Play a random drum (Spacebar)">🎲 Random</button>
         <button id="cheerBtn" type="button" class="btn">🐵 Cheer</button>
-        <button id="grooveBtn" type="button" class="btn">▶ Auto Groove</button>
+        <button id="grooveBtn" type="button" class="btn">▶ Groove</button>
         <button id="muteBtn" type="button" class="btn" aria-label="Toggle sound">🔊 Sound</button>
       </div>
     </div>
 
     <div class="stage-wrap">
-      <canvas id="stage" tabindex="0" aria-label="Interactive baby monkey playing drums with banana drumsticks. Click any drum to play it and pop peanuts, press Space for a random drum, or click the monkey to make him cheer."></canvas>
+      <canvas id="stage" tabindex="0" aria-label="Interactive drummer playing drums. Choose a baby monkey with banana drumsticks or a unicorn with carrot drumsticks. Click any drum or press keys 1-8, Z-M, or Space."></canvas>
     </div>
 
     <div class="footer">
       <span>Click drums (or <kbd>1</kbd>–<kbd>8</kbd> / <kbd>Z</kbd>–<kbd>M</kbd>, <kbd>,</kbd>) • <kbd>Space</kbd> for random drum</span>
-      <span>Tap the monkey to hear him cheer 🍌🤘</span>
+      <span id="footerTip">Tap the monkey to hear him cheer 🍌🤘</span>
     </div>
   </div>
 
@@ -184,12 +216,20 @@
       const canvas = document.getElementById('stage');
       const ctx = canvas.getContext('2d');
       const peanutCountEl = document.getElementById('peanutCount');
+      const popIconEl = document.getElementById('popIcon');
+      const popWrapEl = document.getElementById('popWrap');
+      const footerTipEl = document.getElementById('footerTip');
       const exciteBarEl = document.getElementById('exciteBar');
       const exciteBadgeEl = document.getElementById('exciteBadge');
+      const pickMonkeyBtn = document.getElementById('pickMonkeyBtn');
+      const pickUnicornBtn = document.getElementById('pickUnicornBtn');
       const moveBtn = document.getElementById('moveBtn');
       const grooveBtn = document.getElementById('grooveBtn');
       const muteBtn = document.getElementById('muteBtn');
       const cheerBtn = document.getElementById('cheerBtn');
+
+      let character = 'monkey'; // 'monkey' | 'unicorn'
+      let unicornSuperToggle = Math.random() < 0.5;
 
       // Logical coordinate space
       const W = 740;
@@ -1085,6 +1125,8 @@
         somersaultDuration: 0.72,
         somersaultDir: 1,
         somersaultCooldown: 0,
+        bigRainbowTime: 0,
+        bigRainbowDuration: 3.4,
         altHand: 0,
         lastDrumId: null,
         lastDrumHitAt: 0,
@@ -1102,16 +1144,18 @@
       let hoveredTarget = null; // drum object or 'monkey'
 
       function spawnPeanuts(x, y, count = 4, power = 1) {
+        const isUnicorn = character === 'unicorn';
         for (let i = 0; i < count; i++) {
           const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.15;
           const speed = (220 + Math.random() * 190) * power;
           peanuts.push({
+            kind: isUnicorn ? 'rainbow' : 'peanut',
             x: x + (Math.random() - 0.5) * 28,
             y: y + (Math.random() - 0.5) * 8,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed - 60,
-            rot: Math.random() * Math.PI * 2,
-            vrot: (Math.random() - 0.5) * 11,
+            rot: isUnicorn ? (Math.random() - 0.5) * 0.6 : Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * (isUnicorn ? 4.5 : 11),
             scale: 0.85 + Math.random() * 0.35,
             bounced: false,
             life: 1.0,
@@ -1172,22 +1216,24 @@
         }
 
         if (choice === 'yay') {
-          const labels = ['Yaaayyy! 🎉', 'Yaaayyy! 🍌'];
+          const labels = character === 'unicorn'
+            ? ['Yaaayyy! 🌈', 'Sparkle! ✨']
+            : ['Yaaayyy! 🎉', 'Yaaayyy! 🍌'];
           sayMonkey(labels[Math.floor(Math.random() * labels.length)], 1.35);
           speakMonkeyPhrase('yay', forceImmediate);
-          spawnEffects(monkey.x, monkey.y - 40, '#F59E0B', 10, true);
+          spawnEffects(monkey.x, monkey.y - 40, character === 'unicorn' ? '#EC4899' : '#F59E0B', 10, true);
         } else if (choice === 'rocknroll') {
           sayMonkey("Rock 'n' Roll! 🤘", 1.45);
           speakMonkeyPhrase('rocknroll', forceImmediate);
           monkey.rockTimer = 1.25;
-          // Raise both banana sticks like a tiny rockstar!
+          // Raise both drumsticks like a tiny rockstar!
           monkey.leftArm.targetX = monkey.x - 124;
           monkey.leftArm.targetY = 92;
           monkey.leftArm.strike = 1.0;
           monkey.rightArm.targetX = monkey.x + 124;
           monkey.rightArm.targetY = 92;
           monkey.rightArm.strike = 1.0;
-          spawnEffects(monkey.x, monkey.y - 38, '#EF4444', 12, false);
+          spawnEffects(monkey.x, monkey.y - 38, character === 'unicorn' ? '#A855F7' : '#EF4444', 12, false);
           particles.push({
             kind: 'glyph',
             text: '🤘',
@@ -1201,7 +1247,7 @@
           });
           particles.push({
             kind: 'glyph',
-            text: '⚡',
+            text: character === 'unicorn' ? '✨' : '⚡',
             x: monkey.x + 42,
             y: monkey.y - 46,
             vx: 28,
@@ -1212,9 +1258,42 @@
           });
         } else {
           const useWoohoo = Math.random() < 0.52;
-          sayMonkey(useWoohoo ? 'Woohoo! 🎉' : 'Oh yeah! 🍌', 1.45);
+          sayMonkey(
+            character === 'unicorn'
+              ? (useWoohoo ? 'Woohoo! 🌈' : 'Oh yeah! 🥕')
+              : (useWoohoo ? 'Woohoo! 🎉' : 'Oh yeah! 🍌'),
+            1.45
+          );
           playCheerClip(useWoohoo ? 'woohoo' : 'giggle', forceImmediate);
         }
+      }
+
+      function playRainbowChime() {
+        if (muted) return;
+        const ac = ensureAudio();
+        if (!ac || !vocalGain) return;
+        const now = ac.currentTime;
+        // Delicate sparkling harp/glockenspiel glissando rising with the giant rainbow
+        const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+        notes.forEach((freq, i) => {
+          const t0 = now + i * 0.085;
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.11, t0 + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.45);
+          osc.connect(g);
+          g.connect(vocalGain);
+          osc.start(t0);
+          osc.stop(t0 + 0.48);
+        });
+      }
+
+      function startBigRainbow() {
+        monkey.bigRainbowTime = monkey.bigRainbowDuration;
+        playRainbowChime();
       }
 
       function startSomersault() {
@@ -1223,7 +1302,7 @@
         monkey.somersaultDir *= -1;
         monkey.earWiggle = 1.0;
         monkey.tuftVel = -16;
-        spawnEffects(monkey.x, monkey.y + 10, '#FACC15', 12, true);
+        spawnEffects(monkey.x, monkey.y + 10, character === 'unicorn' ? '#C084FC' : '#FACC15', 12, true);
       }
 
       function cheerMonkey(isSuper = false, forcedVoice = null) {
@@ -1232,7 +1311,19 @@
         monkey.tuftVel = -18;
         monkey.mouthOpen = 1.0;
 
-        if (isSuper) startSomersault();
+        if (isSuper) {
+          if (character === 'unicorn') {
+            // Unicorn alternates cleanly between a somersault and a giant rising background rainbow!
+            unicornSuperToggle = !unicornSuperToggle;
+            if (unicornSuperToggle) {
+              startBigRainbow();
+            } else {
+              startSomersault();
+            }
+          } else {
+            startSomersault();
+          }
+        }
 
         // Happy wave of both banana sticks!
         monkey.leftArm.targetX = monkey.x - 118;
@@ -1454,11 +1545,11 @@
         if (grooveInterval) {
           clearInterval(grooveInterval);
           grooveInterval = null;
-          grooveBtn.textContent = '▶ Auto Groove';
+          grooveBtn.textContent = '▶ Groove';
           return;
         }
         ensureAudio();
-        grooveBtn.textContent = '⏹ Stop Groove';
+        grooveBtn.textContent = '⏹ Stop';
         const playStep = () => {
           const ids = groovePattern[grooveStep % groovePattern.length];
           ids.forEach((id) => {
@@ -1470,6 +1561,40 @@
         playStep();
         grooveInterval = setInterval(playStep, 230);
       }
+
+      function setCharacter(next) {
+        character = next === 'unicorn' ? 'unicorn' : 'monkey';
+        const isUni = character === 'unicorn';
+        pickMonkeyBtn.setAttribute('aria-pressed', String(!isUni));
+        pickUnicornBtn.setAttribute('aria-pressed', String(isUni));
+
+        pickMonkeyBtn.classList.toggle('active', !isUni);
+        pickUnicornBtn.classList.toggle('active', isUni);
+
+        popIconEl.textContent = isUni ? '🌈' : '🥜';
+        popWrapEl.title = isUni ? 'Rainbows popped' : 'Peanuts popped';
+        cheerBtn.textContent = isUni ? '🦄 Cheer' : '🐵 Cheer';
+        footerTipEl.textContent = isUni
+          ? 'Tap the unicorn for rainbow cheers 🥕🌈'
+          : 'Tap the monkey to hear him cheer 🍌🤘';
+        exciteBarEl.style.background = isUni
+          ? 'linear-gradient(90deg, #f472b6, #a855f7, #38bdf8)'
+          : 'linear-gradient(90deg, #f59e0b, #ef4444)';
+
+        // Cute greeting bounce on character switch
+        monkey.earWiggle = 0.8;
+        monkey.tuftVel = -14;
+        spawnEffects(monkey.x, monkey.y, isUni ? '#EC4899' : '#F59E0B', 10, true);
+      }
+
+      pickMonkeyBtn.addEventListener('click', () => {
+        pickMonkeyBtn.blur();
+        setCharacter('monkey');
+      });
+      pickUnicornBtn.addEventListener('click', () => {
+        pickUnicornBtn.blur();
+        setCharacter('unicorn');
+      });
 
       moveBtn.addEventListener('click', () => {
         moveBtn.blur();
@@ -1507,10 +1632,21 @@
       // DRAWING HELPERS
       // ============================================================
       function drawBackdrop() {
+        const isUni = character === 'unicorn';
         ctx.save();
-        // Warm cozy stage glow adapted for light/dark theme
+        // Warm cozy stage glow (or dreamy pastel sky for Unicorn!) adapted for light/dark theme
         const grad = ctx.createRadialGradient(W * 0.5, H * 0.42, 30, W * 0.5, H * 0.5, W * 0.62);
-        if (isLightTheme) {
+        if (isUni) {
+          if (isLightTheme) {
+            grad.addColorStop(0, '#FDF4FF');
+            grad.addColorStop(0.58, '#F3E8FF');
+            grad.addColorStop(1, '#E0F2FE');
+          } else {
+            grad.addColorStop(0, '#2E1F47');
+            grad.addColorStop(0.62, '#1E1A36');
+            grad.addColorStop(1, '#141226');
+          }
+        } else if (isLightTheme) {
           grad.addColorStop(0, '#FFF7DF');
           grad.addColorStop(0.65, '#FCEFD2');
           grad.addColorStop(1, '#F3E3C3');
@@ -1528,9 +1664,9 @@
           ctx.save();
           ctx.translate(W * 0.5, 130);
           ctx.rotate(monkey.bobPhase * 0.18);
-          ctx.fillStyle = isLightTheme
-            ? `rgba(245, 158, 11, ${alpha})`
-            : `rgba(253, 224, 71, ${alpha * 0.85})`;
+          ctx.fillStyle = isUni
+            ? (isLightTheme ? `rgba(192, 132, 252, ${alpha * 1.15})` : `rgba(244, 114, 182, ${alpha * 0.9})`)
+            : (isLightTheme ? `rgba(245, 158, 11, ${alpha})` : `rgba(253, 224, 71, ${alpha * 0.85})`);
           for (let i = 0; i < 12; i++) {
             ctx.beginPath();
             ctx.moveTo(0, 0);
@@ -1541,8 +1677,13 @@
           ctx.restore();
         }
 
+        // Giant excited Unicorn rainbow rising smoothly from left to right in the background!
+        drawBigBackgroundRainbow();
+
         // Cute subtle stage floor arc
-        ctx.fillStyle = isLightTheme ? 'rgba(180, 134, 78, 0.16)' : 'rgba(255, 255, 255, 0.04)';
+        ctx.fillStyle = isUni
+          ? (isLightTheme ? 'rgba(168, 85, 247, 0.10)' : 'rgba(244, 114, 182, 0.06)')
+          : (isLightTheme ? 'rgba(180, 134, 78, 0.16)' : 'rgba(255, 255, 255, 0.04)');
         ctx.beginPath();
         ctx.ellipse(W * 0.5, 336, 330, 34, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -1553,6 +1694,146 @@
         ctx.ellipse(370, 336, 272, 18, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
+      }
+
+      function drawBigBackgroundRainbow() {
+        if (monkey.bigRainbowTime <= 0) return;
+        const p = 1 - (monkey.bigRainbowTime / monkey.bigRainbowDuration);
+        // Sweep left -> right over first 40%, hold & shimmer, then fade out gently over last 22%
+        const sweepRaw = Math.min(1, p / 0.40);
+        const sweep = 1 - Math.pow(1 - sweepRaw, 3); // smooth easeOutCubic
+        const fadeOut = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 1;
+        const fadeIn = Math.min(1, p / 0.08);
+        const alpha = fadeIn * fadeOut;
+
+        const cx = W * 0.5;
+        const cy = 342;
+        const startAngle = Math.PI;
+        const endAngle = Math.PI + Math.PI * sweep;
+        const bands = [
+          { r: 318, color: '#EF4444' },
+          { r: 307, color: '#F97316' },
+          { r: 296, color: '#FACC15' },
+          { r: 285, color: '#22C55E' },
+          { r: 274, color: '#38BDF8' },
+          { r: 263, color: '#6366F1' },
+          { r: 252, color: '#A855F7' }
+        ];
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        // Soft dreamy outer glow
+        ctx.globalAlpha = alpha * (isLightTheme ? 0.22 : 0.28);
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 86;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 285, startAngle, endAngle, false);
+        ctx.stroke();
+
+        // 7 vibrant rainbow stripes sweeping left-to-right!
+        ctx.globalAlpha = alpha * (isLightTheme ? 0.68 : 0.72);
+        ctx.lineWidth = 11.5;
+        bands.forEach((b) => {
+          ctx.strokeStyle = b.color;
+          ctx.beginPath();
+          ctx.arc(cx, cy, b.r, startAngle, endAngle, false);
+          ctx.stroke();
+        });
+
+        // Fluffy clouds puffing up at the left start and right touchdown!
+        const drawCloud = (x, y, s) => {
+          if (s <= 0.02) return;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(s, s);
+          ctx.globalAlpha = alpha * (isLightTheme ? 0.92 : 0.78);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(-22, 4, 18, 0, Math.PI * 2);
+          ctx.arc(0, -6, 24, 0, Math.PI * 2);
+          ctx.arc(24, 4, 19, 0, Math.PI * 2);
+          ctx.arc(6, 10, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        };
+        drawCloud(cx - 285, cy - 12, Math.min(1, p / 0.14));
+        if (sweep > 0.88) {
+          drawCloud(cx + 285, cy - 12, Math.min(1, (sweep - 0.88) / 0.12));
+        }
+        ctx.restore();
+      }
+
+      function drawCarrot(x, y, angle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+
+        // Fluffy green leafy carrot fronds behind the hoof/stem
+        ctx.lineCap = 'round';
+        const leaves = [
+          { ex: -16, ey: -8, cx: -8, cy: -9 },
+          { ex: -19, ey: 0,  cx: -10, cy: 0 },
+          { ex: -15, ey: 8,  cx: -8, cy: 9 }
+        ];
+        leaves.forEach((lv) => {
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(lv.cx, lv.cy, lv.ex, lv.ey);
+          ctx.lineWidth = 4.6;
+          ctx.strokeStyle = '#15803D';
+          ctx.stroke();
+          ctx.lineWidth = 2.6;
+          ctx.strokeStyle = '#4ADE80';
+          ctx.stroke();
+        });
+
+        // Tapered bright-orange carrot body (base held at 0,0; tip hits drum at +53,0)
+        ctx.beginPath();
+        ctx.moveTo(-2, -7.5);
+        ctx.quadraticCurveTo(22, -7, 51, -2.6);
+        ctx.arc(51, 0, 2.6, -Math.PI / 2, Math.PI / 2);
+        ctx.quadraticCurveTo(22, 7, -2, 7.5);
+        ctx.quadraticCurveTo(-5, 0, -2, -7.5);
+        ctx.closePath();
+
+        const cGrad = ctx.createLinearGradient(0, -8, 0, 8);
+        cGrad.addColorStop(0, '#FDBA74');
+        cGrad.addColorStop(0.45, '#FB923C');
+        cGrad.addColorStop(1, '#EA580C');
+        ctx.fillStyle = cGrad;
+        ctx.fill();
+        ctx.lineWidth = 1.9;
+        ctx.strokeStyle = '#9A3412';
+        ctx.stroke();
+
+        // Classic little carrot ridge marks
+        ctx.strokeStyle = 'rgba(154, 52, 18, 0.38)';
+        ctx.lineWidth = 1.3;
+        [10, 20, 31, 41].forEach((rx, idx) => {
+          const halfH = Math.max(1.5, 5.2 - idx * 0.95);
+          ctx.beginPath();
+          ctx.moveTo(rx, -halfH * (idx % 2 === 0 ? 0.9 : 0.2));
+          ctx.lineTo(rx + 0.5, halfH * (idx % 2 === 0 ? 0.2 : 0.9));
+          ctx.stroke();
+        });
+
+        // Glossy carrot highlight
+        ctx.beginPath();
+        ctx.moveTo(4, -3.5);
+        ctx.lineTo(40, -1.6);
+        ctx.strokeStyle = 'rgba(255, 247, 237, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawDrumstick(x, y, angle, curveDir = 1) {
+        if (character === 'unicorn') {
+          drawCarrot(x, y, angle);
+        } else {
+          drawBanana(x, y, angle, curveDir);
+        }
       }
 
       function drawBanana(x, y, angle, curveDir = 1) {
@@ -1943,7 +2224,350 @@
         ctx.restore();
       }
 
+      function drawUnicorn(isFlipping = false) {
+        const rockSway = (!isFlipping && monkey.rockTimer > 0) ? Math.sin(monkey.bobPhase * 24) * 9 : 0;
+        const mx = monkey.x + (isFlipping ? 0 : monkey.leanX) + rockSway;
+        const my = monkey.y + (isFlipping ? 0 : monkey.jumpOffset);
+        const excited = monkey.excitement > 55 || monkey.superTimer > 0 || monkey.rockTimer > 0 || isFlipping;
+
+        ctx.save();
+
+        if (isFlipping) {
+          const p = 1 - (monkey.somersaultTime / monkey.somersaultDuration);
+          const ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          const angle = ease * Math.PI * 2 * monkey.somersaultDir;
+          const flipY = -Math.sin(p * Math.PI) * 64;
+          const tuckScale = 1 - Math.sin(p * Math.PI) * 0.14;
+          const pivotY = my + 26;
+
+          // Pastel rainbow motion-swoosh arcs behind the flipping unicorn!
+          ctx.save();
+          ctx.translate(mx, pivotY + flipY);
+          const swooshAlpha = Math.sin(p * Math.PI) * 0.6;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = `rgba(244, 114, 182, ${swooshAlpha})`;
+          ctx.lineWidth = 4.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 56, angle - monkey.somersaultDir * 1.4, angle - monkey.somersaultDir * 0.2, monkey.somersaultDir < 0);
+          ctx.stroke();
+          ctx.strokeStyle = `rgba(56, 189, 248, ${swooshAlpha * 0.85})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 63, angle - monkey.somersaultDir * 2.1, angle - monkey.somersaultDir * 0.9, monkey.somersaultDir < 0);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.translate(mx, pivotY + flipY);
+          ctx.rotate(angle);
+          ctx.scale(tuckScale, tuckScale);
+          ctx.translate(-mx, -pivotY);
+        }
+
+        // Flowing pastel rainbow tail (smooth integrated phase)
+        const tailWag = Math.sin(monkey.tailPhase) * (6 + monkey.smoothExcitement * 0.09);
+        const tailStrands = [
+          { dy: -5, color: '#F472B6', w: 7.5 },
+          { dy:  0, color: '#FBBF24', w: 6.5 },
+          { dy:  5, color: '#38BDF8', w: 6.5 },
+          { dy:  9, color: '#C084FC', w: 5.5 }
+        ];
+        tailStrands.forEach((st) => {
+          ctx.beginPath();
+          ctx.moveTo(mx + 22, my + 74 + st.dy * 0.4);
+          ctx.bezierCurveTo(
+            mx + 86, my + 78 + st.dy + tailWag * 0.35,
+            mx + 112, my + 34 + st.dy + tailWag,
+            mx + 96, my + 16 + st.dy + tailWag
+          );
+          ctx.lineCap = 'round';
+          ctx.lineWidth = st.w;
+          ctx.strokeStyle = st.color;
+          ctx.stroke();
+        });
+
+        // Chubby pearly-white baby unicorn torso
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 58, 33, 38, 0, 0, Math.PI * 2);
+        const bodyGrad = ctx.createRadialGradient(mx - 10, my + 44, 6, mx, my + 58, 42);
+        bodyGrad.addColorStop(0, '#FFFFFF');
+        bodyGrad.addColorStop(1, '#EDE9FE');
+        ctx.fillStyle = bodyGrad;
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#7C3AED';
+        ctx.stroke();
+
+        // Soft pastel-pink belly patch
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 61, 19, 23, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#FCE7F3';
+        ctx.fill();
+
+        // Cute white unicorn legs & golden-lavender hooves (always visible!)
+        const hopLift = isFlipping ? 0 : Math.min(1, Math.abs(monkey.jumpOffset) / 48);
+        [-1, 1].forEach((side) => {
+          const hipX = mx + side * 16;
+          const hipY = my + 84;
+          const footX = mx + side * (isFlipping ? 16 : (18 + hopLift * 6));
+          const footY = isFlipping ? (my + 88) : (my + 92 + hopLift * 14);
+
+          if (!isFlipping) {
+            ctx.beginPath();
+            ctx.moveTo(hipX, hipY);
+            ctx.lineTo(footX, footY);
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 11;
+            ctx.strokeStyle = '#7C3AED';
+            ctx.stroke();
+            ctx.lineWidth = 7;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+          }
+
+          // Cute shimmering hoof
+          ctx.beginPath();
+          ctx.ellipse(footX, footY + (isFlipping ? 0 : 2), 10.5, 7.5, side * (isFlipping ? -0.3 : (0.15 + hopLift * 0.18)), 0, Math.PI * 2);
+          ctx.fillStyle = '#FDE68A';
+          ctx.fill();
+          ctx.lineWidth = 2.1;
+          ctx.strokeStyle = '#92400E';
+          ctx.stroke();
+        });
+
+        // Perky pointed unicorn ears (wiggle with excitement!)
+        const earTilt = Math.sin(monkey.bobPhase * 22) * monkey.earWiggle * 0.22;
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          ctx.translate(mx + side * 31, my - 24);
+          ctx.rotate(side * (0.34 + earTilt));
+          ctx.beginPath();
+          ctx.moveTo(-10, 6);
+          ctx.quadraticCurveTo(-2, -24, 2, -25);
+          ctx.quadraticCurveTo(10, -20, 10, 6);
+          ctx.closePath();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+          ctx.lineWidth = 2.3;
+          ctx.strokeStyle = '#7C3AED';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(-5, 3);
+          ctx.quadraticCurveTo(0, -15, 2, -16);
+          ctx.quadraticCurveTo(6, -12, 5, 3);
+          ctx.closePath();
+          ctx.fillStyle = '#F9A8D4';
+          ctx.fill();
+          ctx.restore();
+        });
+
+        // Subtle hover ring if pointing at unicorn
+        if (hoveredTarget === 'monkey' && !isFlipping) {
+          ctx.beginPath();
+          ctx.arc(mx, my, 50, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(236, 72, 153, 0.55)';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        // Round fluffy pearly-white unicorn head
+        ctx.beginPath();
+        ctx.ellipse(mx, my, 42, 38, 0, 0, Math.PI * 2);
+        const headGrad = ctx.createRadialGradient(mx - 12, my - 16, 8, mx, my, 46);
+        headGrad.addColorStop(0, '#FFFFFF');
+        headGrad.addColorStop(1, '#EDE9FE');
+        ctx.fillStyle = headGrad;
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = '#7C3AED';
+        ctx.stroke();
+
+        // Spiraled golden unicorn horn!
+        ctx.save();
+        ctx.translate(mx, my - 35 + monkey.tuftBounce * 0.12);
+        ctx.beginPath();
+        ctx.moveTo(-9, 3);
+        ctx.lineTo(0, -32);
+        ctx.lineTo(9, 3);
+        ctx.closePath();
+        const hornGrad = ctx.createLinearGradient(-8, -30, 8, 2);
+        hornGrad.addColorStop(0, '#FEF9C3');
+        hornGrad.addColorStop(0.5, '#FACC15');
+        hornGrad.addColorStop(1, '#F59E0B');
+        ctx.fillStyle = hornGrad;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#B45309';
+        ctx.stroke();
+
+        // Diagonal horn spiral ridges
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-6, -3); ctx.lineTo(5, -7);
+        ctx.moveTo(-4.5, -11); ctx.lineTo(3.5, -14);
+        ctx.moveTo(-2.5, -19); ctx.lineTo(2, -21);
+        ctx.stroke();
+
+        // Twinkling star spark at tip of horn when excited!
+        if (excited) {
+          ctx.fillStyle = '#FEF08A';
+          ctx.beginPath();
+          ctx.arc(0, -34, 3.5 + Math.sin(monkey.bobPhase * 16) * 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Bouncy pastel rainbow mane forelock framing the horn
+        ctx.save();
+        ctx.translate(mx, my - 33 + monkey.tuftBounce * 0.25);
+        const curls = [
+          { x: -12, y: 2, rx: 11, ry: 8, rot: -0.35, color: '#F472B6' },
+          { x:  12, y: 2, rx: 11, ry: 8, rot:  0.35, color: '#38BDF8' },
+          { x:   0, y: 5, rx: 12, ry: 7, rot:  0.0,  color: '#C084FC' }
+        ];
+        curls.forEach((c) => {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, c.rx, c.ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = c.color;
+          ctx.fill();
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#6D28D9';
+          ctx.stroke();
+          ctx.restore();
+        });
+        ctx.restore();
+
+        // Soft blush-pink rounded muzzle
+        ctx.fillStyle = '#FFF1F2';
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 14, 24, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy blush cheeks
+        const cheekAlpha = 0.40 + (monkey.excitement / 100) * 0.4;
+        ctx.fillStyle = `rgba(244, 114, 182, ${cheekAlpha})`;
+        ctx.beginPath();
+        ctx.ellipse(mx - 23, my + 8, 8.5, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(mx + 23, my + 8, 8.5, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expressive unicorn eyes (tracks struck drum, blinks, or joyful ^ ^ arcs!)
+        const eyeY = my - 3;
+        [-15, 15].forEach((offsetX) => {
+          const ex = mx + offsetX;
+          if (monkey.superTimer > 0 || isFlipping) {
+            ctx.beginPath();
+            ctx.arc(ex, eyeY + 3, 7.5, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.strokeStyle = '#3B0764';
+            ctx.lineWidth = 3.2;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          } else if (monkey.blinking > 0) {
+            ctx.beginPath();
+            ctx.moveTo(ex - 6, eyeY);
+            ctx.quadraticCurveTo(ex, eyeY + 3, ex + 6, eyeY);
+            ctx.strokeStyle = '#3B0764';
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          } else {
+            const px = ex + monkey.lookX * 3.2;
+            const py = eyeY + monkey.lookY * 2.5;
+            ctx.beginPath();
+            ctx.arc(px, py, excited ? 7.6 : 7.0, 0, Math.PI * 2);
+            ctx.fillStyle = '#3B0764';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(px - 2.3, py - 2.4, 2.6, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(px + 2.4, py + 2.2, 1.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#F9A8D4';
+            ctx.fill();
+          }
+        });
+
+        // Cute little unicorn nostrils
+        ctx.fillStyle = '#DB2777';
+        ctx.beginPath();
+        ctx.ellipse(mx - 4.2, my + 8, 2.0, 1.4, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(mx + 4.2, my + 8, 2.0, 1.4, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Expressive animated mouth
+        if (monkey.mouthOpen > 0.22 || monkey.superTimer > 0 || isFlipping) {
+          const openAmt = Math.max(monkey.mouthOpen, (monkey.superTimer > 0 || isFlipping) ? 0.9 : 0);
+          ctx.beginPath();
+          ctx.ellipse(mx, my + 18 + openAmt * 1.5, 7 + openAmt * 4.5, 3.8 + openAmt * 6, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#9D174D';
+          ctx.fill();
+          ctx.lineWidth = 1.9;
+          ctx.strokeStyle = '#581C87';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.ellipse(mx, my + 20.5 + openAmt * 3.5, 5, 3, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#F472B6';
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(mx, my + 13, 9.5, 0.18 * Math.PI, 0.82 * Math.PI);
+          ctx.strokeStyle = '#581C87';
+          ctx.lineWidth = 2.4;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        // During somersault, tuck unicorn forelegs & carrot drumsticks in!
+        if (isFlipping) {
+          [-1, 1].forEach((side) => {
+            const sx = mx + side * 28;
+            const sy = my + 46;
+            const hx = mx + side * 48;
+            const hy = my + 32;
+
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.quadraticCurveTo(mx + side * 46, my + 54, hx, hy);
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = '#7C3AED';
+            ctx.stroke();
+            ctx.lineWidth = 9.5;
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.stroke();
+
+            const cAngle = side === -1 ? -Math.PI * 0.72 : -Math.PI * 0.28;
+            drawCarrot(hx, hy, cAngle);
+
+            ctx.beginPath();
+            ctx.arc(hx, hy, 8, 0, Math.PI * 2);
+            ctx.fillStyle = '#FDE68A';
+            ctx.fill();
+            ctx.lineWidth = 2.1;
+            ctx.strokeStyle = '#92400E';
+            ctx.stroke();
+          });
+        }
+
+        ctx.restore();
+      }
+
+      function drawDrummer(isFlipping = false) {
+        if (character === 'unicorn') {
+          drawUnicorn(isFlipping);
+        } else {
+          drawMonkey(isFlipping);
+        }
+      }
+
       function drawMonkeyArmsAndBananas() {
+        const isUni = character === 'unicorn';
         const rockSway = monkey.rockTimer > 0 ? Math.sin(monkey.bobPhase * 24) * 9 : 0;
         const mx = monkey.x + monkey.leanX + rockSway;
         const my = monkey.y + monkey.jumpOffset;
@@ -1955,9 +2579,8 @@
         ];
 
         sides.forEach(({ side, arm, shoulderX, shoulderY }) => {
-          // Authentic drummer grip: wrists sit low near torso/drum-head level so bananas
+          // Authentic drummer grip: wrists sit low near torso/drum-head level so drumsticks
           // point UPWARD at rest & rebound, and sweep horizontally across drums on impact
-          // (never pointing vertically downward), while the banana tip lands dead-center!
           const anchorX = mx - side * 14;
           const upBias = Math.max(0, 1 - arm.strike * 1.6);
           const cymbalBias = Math.max(0, Math.min(1, (160 - arm.y) / 40));
@@ -1979,23 +2602,23 @@
           ctx.moveTo(shoulderX, shoulderY);
           ctx.quadraticCurveTo(elbowX, elbowY, handX, handY);
           ctx.lineWidth = 14.5;
-          ctx.strokeStyle = '#532D13';
+          ctx.strokeStyle = isUni ? '#7C3AED' : '#532D13';
           ctx.stroke();
           ctx.lineWidth = 10;
-          ctx.strokeStyle = '#824C25';
+          ctx.strokeStyle = isUni ? '#FFFFFF' : '#824C25';
           ctx.stroke();
 
-          // Point banana directly from paw to exact drum impact point (curving right-side-up even on cross-hand rolls!)
+          // Point banana (Monkey) or carrot (Unicorn) directly to exact drum impact point!
           const targetAngle = Math.atan2(arm.y - handY, arm.x - handX);
-          drawBanana(handX, handY, targetAngle, Math.cos(targetAngle) < 0 ? 1 : -1);
+          drawDrumstick(handX, handY, targetAngle, Math.cos(targetAngle) < 0 ? 1 : -1);
 
-          // Cute little monkey paw gripping the banana stem
+          // Paw (Monkey) or golden hoof (Unicorn) gripping the drumstick!
           ctx.beginPath();
           ctx.arc(handX, handY, 8.2, 0, Math.PI * 2);
-          ctx.fillStyle = '#F7DBB8';
+          ctx.fillStyle = isUni ? '#FDE68A' : '#F7DBB8';
           ctx.fill();
           ctx.lineWidth = 2.2;
-          ctx.strokeStyle = '#532D13';
+          ctx.strokeStyle = isUni ? '#92400E' : '#532D13';
           ctx.stroke();
 
           ctx.restore();
@@ -2196,14 +2819,22 @@
           ctx.strokeStyle = '#CBD5E1';
           ctx.stroke();
 
-          // Cute peanut & banana badge on front kick drum!
+          // Cute badge on front kick drum (Banana Beat for Monkey / Carrot Beat for Unicorn!)
           ctx.save();
           ctx.scale(0.95, 0.95);
-          drawMiniPeanut(0, 2, -0.35, 1.35);
-          ctx.font = '800 11px system-ui, sans-serif';
-          ctx.fillStyle = '#9A3412';
-          ctx.textAlign = 'center';
-          ctx.fillText('BANANA BEAT', 0, -25);
+          if (character === 'unicorn') {
+            drawMiniRainbow(0, 8, 0, 1.25);
+            ctx.font = '800 11px system-ui, sans-serif';
+            ctx.fillStyle = '#7C3AED';
+            ctx.textAlign = 'center';
+            ctx.fillText('CARROT BEAT', 0, -25);
+          } else {
+            drawMiniPeanut(0, 2, -0.35, 1.35);
+            ctx.font = '800 11px system-ui, sans-serif';
+            ctx.fillStyle = '#9A3412';
+            ctx.textAlign = 'center';
+            ctx.fillText('BANANA BEAT', 0, -25);
+          }
           ctx.restore();
 
           // Chrome lugs around hoop
@@ -2396,6 +3027,45 @@
         ctx.restore();
       }
 
+      function drawMiniRainbow(x, y, rot, scale = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+        ctx.scale(scale, scale);
+
+        const stripes = [
+          { r: 15, color: '#EF4444' },
+          { r: 12.6, color: '#F97316' },
+          { r: 10.2, color: '#FACC15' },
+          { r: 7.8, color: '#22C55E' },
+          { r: 5.4, color: '#38BDF8' },
+          { r: 3.2, color: '#A855F7' }
+        ];
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2.6;
+        stripes.forEach((s) => {
+          ctx.strokeStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(0, 5, s.r, Math.PI, Math.PI * 2);
+          ctx.stroke();
+        });
+
+        // Cute fluffy mini clouds at both ends of the rainbow arc!
+        [-13.5, 13.5].forEach((cx) => {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = '#CBD5E1';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(cx - 2.5, 6, 3.4, 0, Math.PI * 2);
+          ctx.arc(cx + 2.5, 6, 3.2, 0, Math.PI * 2);
+          ctx.arc(cx, 3.6, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
       // ============================================================
       // MAIN ANIMATION LOOP
       // ============================================================
@@ -2414,6 +3084,27 @@
         if (monkey.speechTimer > 0) monkey.speechTimer = Math.max(0, monkey.speechTimer - dt);
         if (monkey.rockTimer > 0) monkey.rockTimer = Math.max(0, monkey.rockTimer - dt);
         if (monkey.somersaultCooldown > 0) monkey.somersaultCooldown = Math.max(0, monkey.somersaultCooldown - dt);
+        if (monkey.bigRainbowTime > 0) {
+          monkey.bigRainbowTime = Math.max(0, monkey.bigRainbowTime - dt);
+          const p = 1 - (monkey.bigRainbowTime / monkey.bigRainbowDuration);
+          // Emit twinkling stars along the rising left-to-right rainbow tip!
+          if (p < 0.42 && Math.random() < 0.65) {
+            const sweep = 1 - Math.pow(1 - Math.min(1, p / 0.40), 3);
+            const ang = Math.PI + Math.PI * sweep;
+            const r = 260 + Math.random() * 55;
+            particles.push({
+              kind: 'spark',
+              x: W * 0.5 + Math.cos(ang) * r,
+              y: 342 + Math.sin(ang) * r,
+              vx: (Math.random() - 0.5) * 45,
+              vy: -25 - Math.random() * 40,
+              r: 3.2 + Math.random() * 2.5,
+              color: ['#FDE047', '#F472B6', '#38BDF8', '#FFFFFF'][Math.floor(Math.random() * 4)],
+              life: 1,
+              decay: 1.9
+            });
+          }
+        }
         if (monkey.somersaultTime > 0) {
           monkey.somersaultTime = Math.max(0, monkey.somersaultTime - dt);
           if (Math.random() < 0.45) {
@@ -2544,8 +3235,8 @@
         const pct = Math.round(monkey.excitement);
         exciteBarEl.style.width = `${pct}%`;
         exciteBadgeEl.textContent = monkey.superTimer > 0
-          ? 'Hyper! 🌟'
-          : pct > 60 ? 'Excited! 🐵' : pct > 22 ? 'Grooving' : 'Chill';
+          ? (character === 'unicorn' ? 'Magic! ✨' : 'Hyper! 🌟')
+          : pct > 60 ? (character === 'unicorn' ? 'Excited! 🦄' : 'Excited! 🐵') : pct > 22 ? 'Grooving' : 'Chill';
 
         // ============================================================
         // RENDER FRAME
@@ -2562,10 +3253,10 @@
         drawDrum(drums[0]); // Ride
         drawDrum(drums[1]); // Crash
 
-        // Layer 2: Stationary drum stool + seated baby monkey (when not mid-somersault)
+        // Layer 2: Stationary drum stool + seated drummer (when not mid-somersault)
         drawMonkeyStool();
         if (!isFlipping) {
-          drawMonkey(false);
+          drawDrummer(false);
         }
 
         // Layer 3: Hi-Hat (right side, tucked beside snare) & Bass Kick (center anchor)
@@ -2593,19 +3284,23 @@
         drawDrum(drums[6]); // High Tom (mounted right in front over top of Bass Kick)
         drawDrum(drums[7]); // Snare (tucked close right beside Bass Kick & under High Tom)
 
-        // Layer 5: Either monkey's arms reaching over drums, OR full spinning somersault in front!
+        // Layer 5: Either drummer's arms reaching over drums, OR full spinning somersault in front!
         if (isFlipping) {
-          drawMonkey(true);
+          drawDrummer(true);
         } else {
           drawMonkeyArmsAndBananas();
         }
         drawMonkeySpeechBubble();
 
-        // Layer 6: Popping peanuts!
+        // Layer 6: Popping peanuts (Monkey) or mini rainbows (Unicorn)!
         peanuts.forEach((p) => {
           ctx.save();
           ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
-          drawMiniPeanut(p.x, p.y, p.rot, p.scale);
+          if (p.kind === 'rainbow') {
+            drawMiniRainbow(p.x, p.y, p.rot, p.scale);
+          } else {
+            drawMiniPeanut(p.x, p.y, p.rot, p.scale);
+          }
           ctx.restore();
         });
 

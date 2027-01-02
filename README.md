@@ -6,10 +6,10 @@ A playful family workshop of homemade mini-games, musical toys, and interactive 
 
 ## Games
 
-- **B — [Baby Monkey Banana Drums](https://nadavo.github.io/a-z-wonderland/baby-monkey-drums/)** (`baby-monkey-drums/`) 🐵🥁🍌  
-  An interactive 8-piece acoustic drum kit played by a baby monkey holding banana drumsticks:
+- **B — [Baby Monkey & Unicorn Drums](https://nadavo.github.io/a-z-wonderland/baby-monkey-drums/)** (`baby-monkey-drums/`) 🐵🦄🥁  
+  An interactive 8-piece acoustic drum kit where you can choose between a **baby monkey** (playing with banana drumsticks and popping peanuts) or a **unicorn** (playing with carrot drumsticks and popping mini rainbows):
   - Click or tap any drum, or use keys `1`–`8`, `Z`–`M` / `,`, and `Space` (random drum).
-  - Synthesized acoustic drums, bouncing peanuts, two-handed rapid rolls, excited cheers, and a celebratory 360° somersault!
+  - Synthesized acoustic drums, two-handed rapid rolls, excited cheers, celebratory 360° somersaults, and a giant rising background rainbow for the unicorn!
 
 ## Adding a New Game
 
